@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SYCK Drink - 飲み会パーティーゲーム</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- 常時表示ヘッダー -->
+        <header class="main-header">
+            <div class="logo">
+                <span class="neon-text-cyan">SYCK</span> <span class="neon-text-pink">DRINK</span>
+            </div>
+            <div class="turn-indicator" id="global-turn-container" style="display: none;">
+                TURN <span id="global-turn-count">1</span>
+            </div>
+            <button id="toggle-sidebar-btn" class="icon-btn" style="display: none;">📊 順位表</button>
+        </header>
+
+        <!-- プレイヤー順番・簡易スコア固定サイドバー -->
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>👑 メンバーリスト</h3>
+                <button id="close-sidebar-btn" class="close-btn">&times;</button>
+            </div>
+            <div id="sidebar-player-list" class="sidebar-list">
+                <!-- JSで動的に生成 -->
+            </div>
+        </aside>
+        <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+        <!-- メインコンテンツ領域 -->
+        <main class="main-content">
+
+            <!-- 1. 初期設定画面 -->
+            <section id="screen-setup" class="screen active">
+                <div class="card glass-card text-center">
+                    <h1 class="glow-title">🍻 SYCK DRINK 🍻</h1>
+                    <p class="subtitle">直感・運・心理戦！全員公平な極限飲み会ゲーム</p>
+                    
+                    <div class="setup-group">
+                        <label for="player-count">プレイヤー人数 (3〜15人)</label>
+                        <div class="number-input-container">
+                            <button type="button" class="num-btn" onclick="adjustPlayers(-1)">-</button>
+                            <input type="number" id="player-count" value="4" min="3" max="15" readonly>
+                            <button type="button" class="num-btn" onclick="adjustPlayers(1)">+</button>
+                        </div>
+                    </div>
+
+                    <div class="name-inputs-container">
+                        <h3>名前を入力してください</h3>
+                        <div id="name-inputs-list" class="grid-inputs">
+                            <!-- JSで動的生成 -->
+                        </div>
+                    </div>
+
+                    <button id="start-setup-btn" class="btn btn-primary btn-glow">スタートプレイヤーを決める 🎲</button>
+                    <div class="created-by">Created by : k.yoshimoto</div>
+                </div>
+            </section>
+
+            <!-- 2. スタートプレイヤー決定ルーレット画面 -->
+            <section id="screen-order" class="screen">
+                <div class="card glass-card text-center">
+                    <h2 class="neon-text-pink">🎲 スタートプレイヤー決定ルーレット</h2>
+                    <p class="subtitle">ルーレットを回して最初の行動者を決めよう！<br>(2番目以降は名簿順に従って自動決定されます)</p>
+                    
+                    <div class="roulette-container">
+                        <div id="order-roulette" class="roulette-wheel">
+                            <div class="roulette-pointer">👇</div>
+                            <div id="roulette-canvas-container">
+                                <canvas id="roulette-canvas" width="300" height="300"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button id="spin-order-btn" class="btn btn-primary">スピン！🌀</button>
+                        <button id="confirm-order-btn" class="btn btn-success" style="display: none;">ゲームを開始する 🚀</button>
+                    </div>
+
+                    <div id="order-result-list" class="order-result-box" style="display: none;">
+                        <h3>決定したプレイ順</h3>
+                        <ol id="order-list-ol">
+                            <!-- 決定後に表示 -->
+                        </ol>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. メイン進行（ゲーム開始待機）画面 -->
+            <section id="screen-main" class="screen">
+                <div class="card glass-card text-center">
+                    <h2 class="neon-text-cyan">TURN <span id="main-turn-num">1</span></h2>
+                    <div class="next-game-box">
+                        <p class="label">次のゲーム</p>
+                        <h1 id="next-game-title" class="neon-text-pink animate-pulse">???</h1>
+                        <p id="next-game-desc" class="description">ルーレットでゲームを決定します！</p>
+                    </div>
+
+                    <button id="draw-game-btn" class="btn btn-primary btn-glow btn-lg">ゲームを決定する 🎯</button>
+                    <button id="start-game-btn" class="btn btn-success btn-glow btn-lg" style="display: none;">ゲーム開始 🔥</button>
+                </div>
+            </section>
+
+            <!-- 4. 都道府県/県庁所在地クイズ画面 -->
+            <section id="screen-game-quiz" class="screen">
+                <!-- 4.1 回答者シールド -->
+                <div id="quiz-shield" class="card glass-card text-center">
+                    <span class="game-badge">① 都道府県クイズ</span>
+                    <h2 class="shield-title">🫣 他の人に見られないように！</h2>
+                    <p class="shield-desc">次は <strong id="quiz-shield-player" class="neon-text-yellow">xxx</strong> さんの挑戦です。</p>
+                    <p class="instruction">準備ができたら下のボタンを押して、クイズを表示してください。</p>
+                    <button id="quiz-unlock-btn" class="btn btn-primary">クイズを表示する 🔓</button>
+                </div>
+
+                <!-- 4.2 クイズ本体 -->
+                <div id="quiz-play-box" class="card glass-card text-center" style="display: none;">
+                    <span class="game-badge">① 都道府県クイズ</span>
+                    <h2 id="quiz-player-name" class="neon-text-cyan">プレイヤー名さんの挑戦！</h2>
+                    
+                    <div class="quiz-question-box">
+                        <p class="question-prompt" id="quiz-question-text">ハイライトされた場所の「都道府県名」は何？</p>
+                    </div>
+
+                    <!-- タイル型日本地図 -->
+                    <div class="map-container">
+                        <div id="tile-japan-map" class="japan-grid">
+                            <!-- JSでタイル状に都道府県を描画 -->
+                        </div>
+                    </div>
+
+                    <!-- 回答入力エリア (テキスト入力式) -->
+                    <div class="quiz-answer-area" id="quiz-input-area">
+                        <div class="name-input-wrapper" style="margin-bottom: 1.5rem; max-width: 400px; margin-left: auto; margin-right: auto;">
+                            <input type="text" id="quiz-text-answer" placeholder="回答をここに入力してください" autocomplete="off">
+                        </div>
+                        <button id="submit-quiz-btn" class="btn btn-primary btn-glow" style="width: 100%; max-width: 400px; margin: 0 auto; display: block; padding: 1rem 2rem;">回答する 📝</button>
+                    </div>
+                </div>
+
+                <!-- 4.3 全員の回答結果発表画面 -->
+                <div id="quiz-result-box" class="card glass-card text-center" style="display: none;">
+                    <h2 class="neon-text-pink">🗾 都道府県クイズ 結果発表</h2>
+                    <p class="subtitle">全員の回答結果と正解はこちら！</p>
+
+                    <div class="result-points-box" id="quiz-results-container">
+                        <!-- 結果リスト -->
+                    </div>
+
+                    <button id="finish-quiz-game-btn" class="btn btn-primary btn-lg" style="max-width: 400px; margin: 0 auto; display: block;">ターンを終了する 👉</button>
+                </div>
+            </section>
+
+            <!-- 5. 多数決 / 100万円 共通入力画面 (目隠し入力) -->
+            <section id="screen-game-vote" class="screen">
+                <!-- 目隠しシールド -->
+                <div id="vote-shield" class="card glass-card text-center">
+                    <span class="game-badge" id="vote-badge-title">② 多数決</span>
+                    <h2 class="shield-title">🫣 他の人に見られないように！</h2>
+                    <p class="shield-desc">次は <strong id="vote-current-player" class="neon-text-yellow">xxx</strong> さんの番です。</p>
+                    <p class="instruction">準備ができたら下のボタンを押して選択してください。</p>
+                    <button id="vote-unlock-btn" class="btn btn-primary">選択画面を表示する 🔓</button>
+                </div>
+
+                <!-- 実際の入力画面 -->
+                <div id="vote-input-box" class="card glass-card text-center" style="display: none;">
+                    <span class="game-badge" id="vote-badge-title-active">② 多数決</span>
+                    <h3 id="vote-player-prompt" class="neon-text-cyan">xxx さんの選択</h3>
+                    <h2 id="vote-question-text" class="vote-question">好きな牛丼店は？</h2>
+                    
+                    <div class="choices-list" id="vote-choices-container">
+                        <!-- 4択ボタンが動的に並ぶ -->
+                    </div>
+                </div>
+
+                <!-- 集計結果画面 -->
+                <div id="vote-result-box" class="card glass-card text-center" style="display: none;">
+                    <h2 class="neon-text-pink">📊 多数決 集計結果</h2>
+                    <h3 id="vote-result-question" class="vote-question">お題: 好きな牛丼店は？</h3>
+
+                    <div class="chart-container">
+                        <div id="vote-chart" class="vote-chart">
+                            <!-- 動的棒グラフ -->
+                        </div>
+                    </div>
+
+                    <div id="vote-points-allocation" class="result-points-box">
+                        <!-- 誰が何ポイント獲得/減点されたかを表示 -->
+                    </div>
+
+                    <button id="finish-vote-btn" class="btn btn-primary">ターンを終了する 👉</button>
+                </div>
+            </section>
+
+            <!-- 6. 体感・感覚 (ストップウォッチ) 画面 -->
+            <section id="screen-game-stopwatch" class="screen">
+                <!-- 6.1 目隠しシールド -->
+                <div id="stopwatch-shield" class="card glass-card text-center">
+                    <span class="game-badge">③ 体感・感覚</span>
+                    <h2 class="shield-title">🫣 目標秒数は非公開！</h2>
+                    <p class="shield-desc">次は <strong id="stopwatch-shield-player" class="neon-text-yellow">xxx</strong> さんの挑戦です。</p>
+                    <p class="instruction">準備ができたら下のボタンを押して、あなただけの目標秒数を確認してください。</p>
+                    <button id="stopwatch-unlock-btn" class="btn btn-primary">目標秒数を表示する 🔓</button>
+                </div>
+
+                <!-- 6.2 プレイヤーごとの挑戦 -->
+                <div id="stopwatch-play-box" class="card glass-card text-center" style="display: none;">
+                    <span class="game-badge">③ 体感・感覚</span>
+                    <h3 id="stopwatch-player-name" class="neon-text-cyan">xxx さんの挑戦</h3>
+                    
+                    <div class="target-seconds-box">
+                        <p class="label">目標秒数</p>
+                        <h1 class="target-seconds neon-text-yellow"><span id="stopwatch-target-val">5.00</span>秒</h1>
+                    </div>
+
+                    <!-- 巨大ストップウォッチディスプレイ -->
+                    <div class="stopwatch-display">
+                        <span id="stopwatch-time-display">--.--</span>
+                    </div>
+
+                    <div class="button-group">
+                        <button id="stopwatch-action-btn" class="btn btn-primary btn-lg">START ⏱️</button>
+                    </div>
+                </div>
+
+                <!-- 6.3 全員の挑戦結果ランキング -->
+                <div id="stopwatch-result-box" class="card glass-card text-center" style="display: none;">
+                    <span class="game-badge">③ 体感・感覚</span>
+                    <h2 class="neon-text-cyan">🏆 結果ランキング</h2>
+                    <p class="subtitle">目標秒数とのズレが最も少なかった人が勝者！</p>
+
+                    <div class="ranking-list" id="stopwatch-ranking-list">
+                        <!-- ランキング表示 -->
+                    </div>
+
+                    <button id="finish-stopwatch-btn" class="btn btn-primary">ターンを終了する 👉</button>
+                </div>
+            </section>
+
+            <!-- 7. 人狼 (ワードウルフ) 画面 -->
+            <section id="screen-game-wolf" class="screen">
+                <!-- 7.1 お題確認シールド -->
+                <div id="wolf-shield" class="card glass-card text-center">
+                    <span class="game-badge">⑤ 人狼 (ワードウルフ)</span>
+                    <h2 class="shield-title">🤫 あなたのお題を確認</h2>
+                    <p class="shield-desc">次は <strong id="wolf-current-player" class="neon-text-yellow">xxx</strong> さんの番です。</p>
+                    <p class="instruction">周りの人に見られないようにボタンを押してお題を確認してください。</p>
+                    <button id="wolf-unlock-btn" class="btn btn-primary">お題を確認する 👀</button>
+                </div>
+
+                <!-- 7.2 お題表示画面 -->
+                <div id="wolf-word-box" class="card glass-card text-center" style="display: none;">
+                    <span class="game-badge">⑤ 人狼 (ワードウルフ)</span>
+                    <h3><span id="wolf-word-player-name" class="neon-text-cyan">xxx</span> さんのお題</h3>
+                    <div class="word-card">
+                        <h1 id="wolf-word-display" class="neon-text-pink">???</h1>
+                    </div>
+                    <p class="warning-text">※絶対に他の人に口頭で言ったり見せたりしないでください！</p>
+                    <button id="wolf-word-confirm-btn" class="btn btn-success">確認しました</button>
+                </div>
+
+                <!-- 7.3 トーク＆タイマー画面 -->
+                <div id="wolf-talk-box" class="card glass-card text-center" style="display: none;">
+                    <span class="game-badge">⑤ 人狼 (ワードウルフ)</span>
+                    <h2 class="neon-text-yellow">💬 トークタイム (1分間)</h2>
+                    <p class="subtitle">全員でお題について話し合ってください。<br>人狼（1人だけお題が違う人）を見つけ出しましょう！</p>
+
+                    <div class="timer-display">
+                        <span id="wolf-timer">01:00</span>
+                    </div>
+
+                    <div class="button-group">
+                        <button id="wolf-timer-toggle-btn" class="btn btn-primary">スタート ⏱️</button>
+                        <button id="wolf-to-vote-btn" class="btn btn-danger">投票へ進む 🗳️</button>
+                    </div>
+                </div>
+
+                <!-- 7.4 投票先入力画面 (非公開個別投票) -->
+                <div id="wolf-vote-input-box" class="card glass-card text-center" style="display: none;">
+                    <!-- 投票者切り替えシールド -->
+                    <div id="wolf-vote-shield">
+                        <span class="game-badge">⑤ 人狼 (ワードウルフ)</span>
+                        <h2 class="shield-title">🫣 誰にも投票状況が見えないように！</h2>
+                        <p class="shield-desc">次は <strong id="wolf-vote-current-player" class="neon-text-yellow">xxx</strong> さんの投票です。</p>
+                        <p class="instruction">準備ができたら下のボタンを押して、投票を行ってください。</p>
+                        <button id="wolf-vote-unlock-btn" class="btn btn-primary">投票画面を開く 🔓</button>
+                    </div>
+
+                    <!-- 実際の個別投票画面 -->
+                    <div id="wolf-vote-active-box" style="display: none;">
+                        <span class="game-badge">⑤ 人狼 (ワードウルフ)</span>
+                        <h2>🗳️ <span id="wolf-vote-active-player" class="neon-text-cyan">xxx</span> さんの投票</h2>
+                        <p class="subtitle">人狼（嘘つき）だと思う人物を1人選んで投票してください。<br>(他の人の投票先や累積票数は見えません)</p>
+
+                        <div class="choices-list" id="wolf-vote-buttons-container" style="margin-top: 2rem;">
+                            <!-- プレイヤーボタンが動的に並ぶ -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 7.5 人狼結果発表画面 -->
+                <div id="wolf-result-box" class="card glass-card text-center" style="display: none;">
+                    <h2 class="neon-text-cyan" id="wolf-result-outcome-title">人狼を見破った！</h2>
+                    
+                    <div class="wolf-reveal-box">
+                        <div class="reveal-role">
+                            <p class="label">👿 人狼（嘘つき）</p>
+                            <h2 id="wolf-reveal-name" class="neon-text-pink">xxx</h2>
+                            <p class="word">お題: <strong id="wolf-reveal-wolf-word">レモン</strong></p>
+                        </div>
+                        <div class="reveal-role">
+                            <p class="label">😇 正直者</p>
+                            <h2 class="neon-text-cyan">他の全員</h2>
+                            <p class="word">お題: <strong id="wolf-reveal-citizen-word">バナナ</strong></p>
+                        </div>
+                    </div>
+
+                    <div id="wolf-points-allocation" class="result-points-box">
+                        <!-- スコアの増減表示 -->
+                    </div>
+
+                    <button id="finish-wolf-btn" class="btn btn-primary">ターンを終了する 👉</button>
+                </div>
+            </section>
+
+            <!-- 8. 運ゲー (リーチ時イベント) 画面 -->
+            <section id="screen-game-roulette" class="screen">
+                <div class="card glass-card text-center">
+                    <span class="game-badge badge-warning animate-pulse">⚠️ リーチイベント ⚠️</span>
+                    <h1 class="neon-text-pink">⑥ 運ゲーネオンルーレット</h1>
+                    <p class="subtitle">誰かが6ptに達したため、全員運命のルーレットを回します！</p>
+
+                    <div id="roulette-player-turn" class="roulette-current-player">
+                        <h2 class="neon-text-yellow"><span id="roulette-player-name">xxx</span> さんの挑戦！</h2>
+                    </div>
+
+                    <div class="roulette-game-area">
+                        <!-- 運ゲー用ルーレットボード -->
+                        <div class="wheel-outer">
+                            <div class="wheel-pointer">👇</div>
+                            <div id="wheel-inner" class="wheel-inner">
+                                <!-- JSでセグメントをグラフィカルに配置 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="roulette-result-display" id="roulette-event-result-box" style="visibility: hidden;">
+                        <h2 id="roulette-event-result-text" class="neon-text-cyan">結果: +1pt</h2>
+                        <p id="roulette-event-result-desc">ポイントアップ！</p>
+                    </div>
+
+                    <button id="spin-event-btn" class="btn btn-primary btn-glow btn-lg">ルーレットを回す！ 🌀</button>
+                    <button id="next-event-player-btn" class="btn btn-success btn-lg" style="display: none;">次のプレイヤーへ 👉</button>
+                </div>
+            </section>
+
+            <!-- 9. 各ターン終了時のスコアボード画面 -->
+            <section id="screen-scoreboard" class="screen">
+                <div class="card glass-card text-center">
+                    <h2 class="neon-text-cyan">📊 TURN RESULT</h2>
+                    <p class="subtitle">現在の獲得ポイント状況</p>
+
+                    <div class="scoreboard-container" id="round-scoreboard-list">
+                        <!-- JSで動的に順位表をカード表示 -->
+                    </div>
+
+                    <button id="next-turn-btn" class="btn btn-primary btn-glow btn-lg">次のターンへ 🚀</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- 10. フルスクリーン専用ゲームオーバー（罰ゲーム）画面 (画面全体を覆う) -->
+    <div id="screen-gameover" class="fullscreen-gameover-overlay" style="display: none;">
+        <div class="gameover-container text-center">
+            <h1 class="gameover-title animate-bounce">👑 GAME OVER 👑</h1>
+            <p class="gameover-subtitle">ついに7pt到達者が現れました！</p>
+
+            <div class="winner-display-box">
+                <p class="label">🏆 覇者 🏆</p>
+                <h2 id="gameover-winner-name" class="neon-text-yellow">xxx</h2>
+            </div>
+
+            <div class="penalty-box animate-pulse">
+                <p class="label">💀 罰ゲーム対象者 💀</p>
+                <h1 id="gameover-penalty-text" class="neon-text-red">🍺 xxx 一気飲み 🍺</h1>
+            </div>
+
+            <div class="final-scores-box">
+                <h3>最終順位表</h3>
+                <div id="final-scores-list" class="final-list">
+                    <!-- スコア一覧 -->
+                </div>
+            </div>
+
+            <button id="restart-game-btn" class="btn btn-danger btn-glow btn-lg" style="max-width: 400px; margin: 0 auto; display: block;">もう一度遊ぶ 🔄</button>
+        </div>
+    </div>
+
+    <!-- JSファイルのインポート -->
+    <script src="app.js"></script>
+</body>
+</html>
